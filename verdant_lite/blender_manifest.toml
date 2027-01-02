@@ -1,11 +1,13 @@
 schema_version = "1.0.0"
 
 id = "polyforge_verdant_lite"
-version = "1.0.0"
-name = "Verdant Lite — Free Procedural 3D Ivy & Moss"
-tagline = "Free 1-click surface-crawling English Ivy & Forest Moss with live growth and wind"
-maintainer = "PolyForgeWorks"
+version = "2.0.0"
+name = "Verdant Lite"
+tagline = "Free 3D Ivy & Moss with Multi-Mesh Crawl & Auto-Fit Scale"
+maintainer = "PolyForgeWorks <codesummer369@gmail.com>"
 type = "add-on"
+
+website = "https://polyforgeworks.gumroad.com/l/verdant-lite"
 
 tags = ["Add Mesh", "Geometry Nodes", "Modeling"]
 blender_version_min = "4.2.0"
