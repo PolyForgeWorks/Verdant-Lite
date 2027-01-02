@@ -3,10 +3,10 @@
 bl_info = {
     "name": "Verdant Lite",
     "author": "PolyForgeWorks",
-    "version": (1, 0, 0),
+    "version": (2, 0, 0),
     "blender": (4, 2, 0),
     "location": "View3D > Sidebar (N) > Verdant",
-    "description": "Free 1-Click Procedural 3D Surface-Crawling Ivy & Forest Moss Generator (Live Growth & Wind) for Blender 4.2 - 5.3+",
+    "description": "Free Procedural 3D Ivy & Moss (Multi-Mesh Crawl, Auto-Fit Target Scale, Live Growth & Wind)",
     "category": "Add Mesh",
 }
 
@@ -70,18 +70,24 @@ def _on_live_change(self, context):
 
 def _spawn(context, target_obj, root_world, props):
     pdata = presets.SPECIES_PRESETS[props.species_key]
-    bvh = engine.build_target_bvh(target_obj, context.evaluated_depsgraph_get())
+    targets = [o for o in context.selected_objects if o.type == "MESH" and not o.get(VERDANT_LITE_TAG)]
+    if target_obj and target_obj not in targets:
+        targets.append(target_obj)
+    bvh = engine.build_multi_target_bvh(targets, context.evaluated_depsgraph_get())
+    if bvh is None:
+        return None
+    sc = engine.compute_auto_scale_factor(targets) if props.auto_scale else 1.0
     splines = engine.trace_vine_network(
         bvh,
         root_world,
         vine_count=props.vine_count,
         steps=props.steps,
-        step_size=props.step_size,
+        step_size=props.step_size * sc,
         adhesion=pdata["adhesion"],
         upward_bias=pdata["upward_bias"],
         gravity=pdata["gravity"],
         branch_prob=pdata["branch_prob"],
-        surface_offset=props.surface_offset,
+        surface_offset=props.surface_offset * sc,
         seed=props.seed,
     )
     if not splines:
@@ -101,9 +107,9 @@ def _spawn(context, target_obj, root_world, props):
         leaf_obj,
         stem_mat,
         growth=props.growth,
-        stem_radius=props.stem_radius,
-        leaf_spacing=props.leaf_density,
-        leaf_scale=props.leaf_scale,
+        stem_radius=props.stem_radius * sc,
+        leaf_spacing=max(0.008, props.leaf_density * sc),
+        leaf_scale=props.leaf_scale * sc,
         wind_strength=0.30 if props.animate_wind else 0.0,
         wind_speed=props.wind_speed,
         seed=props.seed,
@@ -113,6 +119,7 @@ def _spawn(context, target_obj, root_world, props):
 
 class VerdantLiteProps(PropertyGroup):
     species_key: EnumProperty(name="Free Species", items=presets.SPECIES_ITEMS, default="ENGLISH_IVY", update=_on_species_change)
+    auto_scale: BoolProperty(name="Auto-Fit Target Scale", description="Automatically calibrate vine & leaf size to target bounding box", default=True)
     vine_count: IntProperty(name="Primary Vines", default=7, min=1, max=24)
     steps: IntProperty(name="Vine Length", default=48, min=10, max=140)
     step_size: FloatProperty(name="Step Size", default=0.045, min=0.008, max=0.5, precision=3)
@@ -210,7 +217,7 @@ class VERDANTLITE_OT_regenerate(Operator):
 
 
 class VERDANTLITE_PT_main(Panel):
-    bl_label = "Verdant Lite"
+    bl_label = "Verdant Lite v2.0"
     bl_idname = "VERDANTLITE_PT_main"
     bl_space_type = "VIEW_3D"
     bl_region_type = "UI"
@@ -223,6 +230,7 @@ class VERDANTLITE_PT_main(Panel):
         box = layout.box()
         box.label(text="1. Free Botanical Species (2 Built-In)", icon="OUTLINER_OB_CURVES")
         box.prop(props, "species_key", text="")
+        box.prop(props, "auto_scale")
         r1 = box.row(align=True)
         r1.scale_y = 1.3
         r1.operator("verdantlite.grow_cursor", text="Grow at Cursor", icon="PIVOT_CURSOR")
@@ -257,10 +265,10 @@ class VERDANTLITE_PT_main(Panel):
             layout.label(text=props.status_text, icon="INFO")
 
         pbox = layout.box()
-        pbox.label(text="Verdant Pro Unlocks 6 More Species + Tools:", icon="SOLO_ON")
-        pbox.label(text="• Autumn Ivy, Sakura Blossoms, Hanging Jungle")
-        pbox.label(text="• Bioluminescent Sci-Fi Vines, Briars & Spanish Moss")
-        pbox.label(text="• Seasonal Color Slider + Custom Curve + UE5 Freeze")
+        pbox.label(text="Pro v2.0 Unlocks Edge Curtains + 10 Species:", icon="SOLO_ON")
+        pbox.label(text="• 1-Click Edit-Mode Edge-Loop Vine Curtains")
+        pbox.label(text="• Solarpunk Wisteria, Golden Pothos, Sakura & Biolum")
+        pbox.label(text="• Live GPU Reticle + Season Shift + UE5 Freeze")
         prow = pbox.row()
         prow.scale_y = 1.25
         op = prow.operator("wm.url_open", text="Unlock Pro — $14.25 (25% OFF)", icon="URL")
