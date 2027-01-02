@@ -17,17 +17,42 @@ MOD_NAME = "VerdantLite_Growth"
 
 
 def build_target_bvh(target_obj, depsgraph):
-    eval_obj = target_obj.evaluated_get(depsgraph)
-    mesh = eval_obj.to_mesh()
-    try:
-        mesh.transform(target_obj.matrix_world)
-        bvh = BVHTree.FromPolygons(
-            [v.co.copy() for v in mesh.vertices],
-            [p.vertices[:] for p in mesh.polygons],
-        )
-    finally:
-        eval_obj.to_mesh_clear()
-    return bvh
+    return build_multi_target_bvh([target_obj], depsgraph)
+
+
+def build_multi_target_bvh(target_objs, depsgraph):
+    all_verts = []
+    all_polys = []
+    voff = 0
+    for obj in target_objs:
+        if not obj or obj.type != "MESH":
+            continue
+        eval_obj = obj.evaluated_get(depsgraph)
+        mesh = eval_obj.to_mesh()
+        try:
+            mesh.transform(obj.matrix_world)
+            all_verts.extend(v.co.copy() for v in mesh.vertices)
+            for p in mesh.polygons:
+                all_polys.append(tuple(vi + voff for vi in p.vertices))
+            voff += len(mesh.vertices)
+        finally:
+            eval_obj.to_mesh_clear()
+    if not all_verts or not all_polys:
+        return None
+    return BVHTree.FromPolygons(all_verts, all_polys)
+
+
+def compute_auto_scale_factor(target_objs):
+    pts = []
+    for obj in target_objs:
+        if obj and obj.type == "MESH":
+            mw = obj.matrix_world
+            pts.extend(mw @ Vector(c) for c in obj.bound_box)
+    if not pts:
+        return 1.0
+    xs, ys, zs = [p.x for p in pts], [p.y for p in pts], [p.z for p in pts]
+    diag = Vector((max(xs) - min(xs), max(ys) - min(ys), max(zs) - min(zs))).length
+    return max(0.45, min(2.8, (diag / 2.2) ** 0.52))
 
 
 def _perp_tangent(normal, rng):
